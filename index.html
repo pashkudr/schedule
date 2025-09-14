@@ -1,0 +1,694 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Интерактивное расписание</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background-color: #f4f7f9;
+            color: #333;
+            line-height: 1.6;
+            margin: 0;
+            padding: 20px;
+        }
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            background-color: #fff;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        }
+        h1 {
+            text-align: center;
+            color: #2c3e50;
+            margin-bottom: 25px;
+        }
+        .filters {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 15px;
+            margin-bottom: 20px;
+            padding: 20px;
+            background-color: #ecf0f1;
+            border-radius: 8px;
+        }
+        .filters select, .filters button {
+            padding: 10px;
+            border: 1px solid #bdc3c7;
+            border-radius: 5px;
+            font-size: 16px;
+            flex-grow: 1;
+        }
+        .filters button {
+            background-color: #e74c3c;
+            color: white;
+            border-color: #e74c3c;
+            cursor: pointer;
+            transition: background-color 0.3s;
+        }
+        .filters button:hover {
+            background-color: #c0392b;
+        }
+        .view-switcher {
+            display: flex;
+            justify-content: center;
+            margin-bottom: 25px;
+            gap: 10px;
+        }
+        .view-switcher button {
+            padding: 10px 20px;
+            font-size: 16px;
+            cursor: pointer;
+            border: 2px solid #3498db;
+            background-color: #fff;
+            color: #3498db;
+            border-radius: 20px;
+            transition: all 0.3s;
+        }
+        .view-switcher button.active {
+            background-color: #3498db;
+            color: #fff;
+        }
+        .view-content {
+            display: none;
+        }
+        .view-content.active {
+            display: block;
+        }
+        /* Стили для вида "Список" */
+        .day-schedule {
+            margin-bottom: 25px;
+        }
+        .day-title {
+            background-color: #3498db;
+            color: white;
+            padding: 12px 15px;
+            border-radius: 8px;
+            cursor: pointer;
+            user-select: none;
+            transition: background-color 0.3s;
+            margin: 0;
+            font-size: 1.3em;
+        }
+        .day-title:hover {
+            background-color: #2980b9;
+        }
+        .day-content {
+            padding: 15px 0;
+            border-left: 3px solid #3498db;
+            margin-left: 10px;
+            padding-left: 20px;
+        }
+        .class-entry {
+            background-color: #ffffff;
+            border: 1px solid #e0e0e0;
+            border-radius: 8px;
+            padding: 15px;
+            margin-bottom: 15px;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            transition: box-shadow 0.3s, transform 0.3s;
+        }
+        .class-entry:hover {
+            box-shadow: 0 5px 15px rgba(0,0,0,0.1);
+            transform: translateY(-2px);
+        }
+        .class-time {
+            font-weight: bold;
+            font-size: 1.1em;
+            color: #2c3e50;
+        }
+        .class-details {
+            display: flex;
+            flex-direction: column;
+            gap: 5px;
+        }
+        .class-details span {
+            display: block;
+        }
+        .class-type {
+            font-style: italic;
+            color: #7f8c8d;
+        }
+        .class-location {
+            font-weight: 500;
+        }
+        .class-group {
+            background-color: #ecf0f1;
+            align-self: flex-start;
+            padding: 3px 8px;
+            border-radius: 12px;
+            font-size: 0.9em;
+            color: #34495e;
+        }
+        .hidden {
+            display: none;
+        }
+
+        /* Стили для вида "Календарь" */
+        #calendar-container {
+            text-align: center;
+        }
+        #calendar-header h2 {
+            margin: 0;
+            color: #2c3e50;
+        }
+        #calendar {
+            width: 100%;
+            border-collapse: collapse;
+            margin-top: 15px;
+        }
+        #calendar th, #calendar td {
+            border: 1px solid #ddd;
+            padding: 5px;
+            vertical-align: top;
+            height: 140px;
+            transition: background-color 0.3s;
+            position: relative;
+        }
+        #calendar th {
+            background-color: #f2f2f2;
+            font-weight: bold;
+            height: auto;
+        }
+        #calendar td {
+            background-color: #fff;
+        }
+        /* Стиль для чередующихся недель */
+        #calendar .week-alt td {
+            background-color: #f7f9fc;
+        }
+        .calendar-day-number {
+            font-weight: bold;
+            font-size: 1.1em;
+            text-align: right;
+            color: #34495e;
+            margin-bottom: 5px;
+        }
+        .other-month {
+            color: #ccc;
+            background-color: #f0f0f0 !important;
+        }
+        .has-events {
+            background-color: #eaf5ff;
+        }
+        
+        /* Новая структура для календарных событий */
+        .calendar-day-content {
+            position: absolute;
+            top: 25px;
+            left: 5px;
+            right: 5px;
+            bottom: 5px;
+            display: flex;
+            flex-direction: column;
+            gap: 1px;
+        }
+        
+        .class-time-slot {
+            flex: 1;
+            min-height: 15px;
+            position: relative;
+        }
+        
+        .calendar-event {
+            position: absolute;
+            top: 0;
+            left: 0;
+            right: 0;
+            height: 100%;
+            font-size: 0.75em;
+            padding: 2px 4px;
+            border-radius: 3px;
+            color: white;
+            cursor: pointer;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+            text-align: left;
+            box-sizing: border-box;
+            display: flex;
+            align-items: center;
+        }
+        
+        .event-color-1 { background-color: #3498db; }
+        .event-color-2 { background-color: #2ecc71; }
+        .event-color-3 { background-color: #e67e22; }
+        
+        #tooltip {
+            position: absolute;
+            display: none;
+            background-color: #333;
+            color: white;
+            padding: 10px;
+            border-radius: 5px;
+            font-size: 0.9em;
+            z-index: 1000;
+            max-width: 250px;
+            pointer-events: none;
+        }
+
+        /* === НОВЫЕ СТИЛИ ДЛЯ ВЫДЕЛЕНИЯ ТЕКУЩЕГО ДНЯ === */
+        .day-schedule.current-day .day-title {
+            background-color: #e67e22; /* Яркий оранжевый */
+            border: 2px solid #d35400;
+            box-shadow: 0 0 10px rgba(230, 126, 34, 0.5);
+        }
+        .day-schedule.current-day .day-title:hover {
+            background-color: #d35400; /* Более темный при наведении */
+        }
+        #calendar td.current-day {
+            border: 3px solid #e67e22;
+            box-shadow: inset 0 0 8px rgba(230, 126, 34, 0.4);
+        }
+        /* === КОНЕЦ НОВЫХ СТИЛЕЙ === */
+
+    </style>
+</head>
+<body>
+
+    <div class="container">
+        <h1>Интерактивное расписание</h1>
+
+        <div class="filters">
+            <select id="subject-filter">
+                <option value="all">Все дисциплины</option>
+                <option value="Химия аромата">Химия аромата</option>
+                <option value="Биоинформатика">Биоинформатика</option>
+                <option value="Технологии парфюмерно-косметических средств">Технологии парфюмерно-косметических средств</option>
+            </select>
+            <select id="group-filter">
+                <option value="all">Все группы</option>
+                <option value="Бб-4103-06-00">Бб-4103-06-00</option>
+                <option value="Бм-2101-02-00">Бм-2101-02-00</option>
+                <option value="БТм-2101-02-00">БТм-2101-02-00</option>
+            </select>
+            <select id="type-filter">
+                <option value="all">Все типы занятий</option>
+                <option value="Лекция">Лекция</option>
+                <option value="Практическое занятие">Практическое занятие</option>
+                <option value="Лабораторная работа">Лабораторная работа</option>
+            </select>
+            <button id="reset-filters">Сбросить все фильтры</button>
+        </div>
+
+        <div class="view-switcher">
+            <button id="show-list-view" class="active">Список</button>
+            <button id="show-calendar-view">Календарь</button>
+        </div>
+
+        <div id="list-view" class="view-content active">
+            <!-- Вторник 09.09.2025 -->
+            <div class="day-schedule" data-date="2025-09-09">
+                <h2 class="day-title">Вторник, 09.09.2025</h2>
+                <div class="day-content hidden">
+                    <div class="class-entry" data-subject="Химия аромата" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="17:20-18:50" data-location="1-031" data-class-number="6"></div>
+                    <div class="class-entry" data-subject="Химия аромата" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="18:55-20:25" data-location="1-031" data-class-number="7"></div>
+                </div>
+            </div>
+            <!-- Пятница 12.09.2025 -->
+            <div class="day-schedule" data-date="2025-09-12">
+                <h2 class="day-title">Пятница, 12.09.2025</h2>
+                <div class="day-content hidden">
+                    <div class="class-entry" data-subject="Технологии парфюмерно-косметических средств" data-group="Бб-4103-06-00" data-type="Лекция" data-time="11:45-13:15" data-location="1-120" data-class-number="3"></div>
+                    <div class="class-entry" data-subject="Технологии парфюмерно-косметических средств" data-group="Бб-4103-06-00" data-type="Лекция" data-time="14:00-15:30" data-location="1-120" data-class-number="4"></div>
+                </div>
+            </div>
+            <!-- Среда 17.09.2025 -->
+            <div class="day-schedule" data-date="2025-09-17">
+                <h2 class="day-title">Среда, 17.09.2025</h2>
+                <div class="day-content hidden">
+                    <div class="class-entry" data-subject="Химия аромата" data-group="Бб-4103-06-00" data-type="Лекция" data-time="14:00-15:30" data-location="1-120" data-class-number="4"></div>
+                    <div class="class-entry" data-subject="Биоинформатика" data-group="Бм-2101-02-00" data-type="Практическое занятие" data-time="17:20-18:50" data-location="1-117" data-class-number="6"></div>
+                    <div class="class-entry" data-subject="Биоинформатика" data-group="Бм-2101-02-00" data-type="Лабораторная работа" data-time="18:55-20:25" data-location="1-117" data-class-number="7"></div>
+                </div>
+            </div>
+            <!-- Пятница 19.09.2025 -->
+            <div class="day-schedule" data-date="2025-09-19">
+                <h2 class="day-title">Пятница, 19.09.2025</h2>
+                <div class="day-content hidden">
+                    <div class="class-entry" data-subject="Технологии парфюмерно-косметических средств" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="11:45-13:15" data-location="1-031" data-class-number="3"></div>
+                    <div class="class-entry" data-subject="Технологии парфюмерно-косметических средств" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="14:00-15:30" data-location="1-031" data-class-number="4"></div>
+                    <div class="class-entry" data-subject="Технологии парфюмерно-косметических средств" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="15:45-17:15" data-location="1-031" data-class-number="5"></div>
+                    <div class="class-entry" data-subject="Технологии парфюмерно-косметических средств" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="17:20-18:50" data-location="1-031" data-class-number="6"></div>
+                </div>
+            </div>
+            <!-- Суббота 20.09.2025 -->
+            <div class="day-schedule" data-date="2025-09-20">
+                <h2 class="day-title">Суббота, 20.09.2025</h2>
+                <div class="day-content hidden">
+                    <div class="class-entry" data-subject="Биоинформатика" data-group="БТм-2101-02-00" data-type="Практическое занятие" data-time="14:00-15:30" data-location="1-116" data-class-number="4"></div>
+                    <div class="class-entry" data-subject="Биоинформатика" data-group="БТм-2101-02-00" data-type="Лабораторная работа" data-time="15:45-17:15" data-location="1-116" data-class-number="5"></div>
+                </div>
+            </div>
+            <!-- Вторник 23.09.2025 -->
+            <div class="day-schedule" data-date="2025-09-23">
+                <h2 class="day-title">Вторник, 23.09.2025</h2>
+                <div class="day-content hidden">
+                    <div class="class-entry" data-subject="Химия аромата" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="17:20-18:50" data-location="1-031" data-class-number="6"></div>
+                    <div class="class-entry" data-subject="Химия аромата" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="18:55-20:25" data-location="1-031" data-class-number="7"></div>
+                </div>
+            </div>
+            <!-- Пятница 26.09.2025 -->
+            <div class="day-schedule" data-date="2025-09-26">
+                <h2 class="day-title">Пятница, 26.09.2025</h2>
+                <div class="day-content hidden">
+                    <div class="class-entry" data-subject="Технологии парфюмерно-косметических средств" data-group="Бб-4103-06-00" data-type="Лекция" data-time="11:45-13:15" data-location="1-120" data-class-number="3"></div>
+                    <div class="class-entry" data-subject="Технологии парфюмерно-косметических средств" data-group="Бб-4103-06-00" data-type="Лекция" data-time="14:00-15:30" data-location="1-120" data-class-number="4"></div>
+                    <div class="class-entry" data-subject="Химия аромата" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="17:20-18:50" data-location="1-031" data-class-number="6"></div>
+                    <div class="class-entry" data-subject="Химия аромата" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="18:55-20:25" data-location="1-031" data-class-number="7"></div>
+                </div>
+            </div>
+            <!-- Среда 01.10.2025 -->
+            <div class="day-schedule" data-date="2025-10-01">
+                <h2 class="day-title">Среда, 01.10.2025</h2>
+                <div class="day-content hidden">
+                    <div class="class-entry" data-subject="Химия аромата" data-group="Бб-4103-06-00" data-type="Лекция" data-time="14:00-15:30" data-location="1-120" data-class-number="4"></div>
+                    <div class="class-entry" data-subject="Биоинформатика" data-group="Бм-2101-02-00" data-type="Практическое занятие" data-time="17:20-18:50" data-location="1-117" data-class-number="6"></div>
+                    <div class="class-entry" data-subject="Биоинформатика" data-group="Бм-2101-02-00" data-type="Лабораторная работа" data-time="18:55-20:25" data-location="1-117" data-class-number="7"></div>
+                </div>
+            </div>
+            <!-- Пятница 03.10.2025 -->
+            <div class="day-schedule" data-date="2025-10-03">
+                <h2 class="day-title">Пятница, 03.10.2025</h2>
+                <div class="day-content hidden">
+                    <div class="class-entry" data-subject="Технологии парфюмерно-косметических средств" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="11:45-13:15" data-location="1-031" data-class-number="3"></div>
+                    <div class="class-entry" data-subject="Технологии парфюмерно-косметических средств" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="14:00-15:30" data-location="1-031" data-class-number="4"></div>
+                    <div class="class-entry" data-subject="Технологии парфюмерно-косметических средств" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="15:45-17:15" data-location="1-031" data-class-number="5"></div>
+                    <div class="class-entry" data-subject="Технологии парфюмерно-косметических средств" data-group="Бб-4103-06-00" data-type="Лабораторная работа" data-time="17:20-18:50" data-location="1-031" data-class-number="6"></div>
+                </div>
+            </div>
+            <!-- Суббота 04.10.2025 -->
+            <div class="day-schedule" data-date="2025-10-04">
+                <h2 class="day-title">Суббота, 04.10.2025</h2>
+                <div class="day-content hidden">
+                    <div class="class-entry" data-subject="Биоинформатика" data-group="БТм-2101-02-00" data-type="Практическое занятие" data-time="14:00-15:30" data-location="1-116" data-class-number="4"></div>
+                    <div class="class-entry" data-subject="Биоинформатика" data-group="БТм-2101-02-00" data-type="Лабораторная работа" data-time="15:45-17:15" data-location="1-116" data-class-number="5"></div>
+                </div>
+            </div>
+        </div>
+
+        <div id="calendar-view" class="view-content">
+            <div id="calendar-container">
+                <div id="calendar-header">
+                    <h2>Сентябрь 2025</h2>
+                </div>
+                <table id="calendar">
+                    <thead>
+                        <tr>
+                            <th>Пн</th><th>Вт</th><th>Ср</th><th>Чт</th><th>Пт</th><th>Сб</th><th>Вс</th>
+                        </tr>
+                    </thead>
+                    <tbody></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="tooltip"></div>
+
+    <script>
+        document.addEventListener('DOMContentLoaded', function () {
+            // Элементы управления
+            const subjectFilter = document.getElementById('subject-filter');
+            const groupFilter = document.getElementById('group-filter');
+            const typeFilter = document.getElementById('type-filter');
+            const resetButton = document.getElementById('reset-filters');
+            const showListViewBtn = document.getElementById('show-list-view');
+            const showCalendarViewBtn = document.getElementById('show-calendar-view');
+            const listView = document.getElementById('list-view');
+            const calendarView = document.getElementById('calendar-view');
+            const tooltip = document.getElementById('tooltip');
+
+            const classEntries = document.querySelectorAll('.class-entry');
+            const daySchedules = document.querySelectorAll('.day-schedule');
+            const dayTitles = document.querySelectorAll('.day-title');
+            
+            const subjectColors = {
+                "Химия аромата": "event-color-1",
+                "Биоинформатика": "event-color-2",
+                "Технологии парфюмерно-косметических средств": "event-color-3"
+            };
+
+            // --- Инициализация ---
+            populateListEntries();
+            generateCalendar(2025, 8); // 8 = Сентябрь (0-индексированный)
+            applyFilters();
+            highlightCurrentDay(); // <--- ВЫЗОВ НОВОЙ ФУНКЦИИ
+
+            // --- Переключатели вида ---
+            showListViewBtn.addEventListener('click', () => {
+                listView.classList.add('active');
+                calendarView.classList.remove('active');
+                showListViewBtn.classList.add('active');
+                showCalendarViewBtn.classList.remove('active');
+            });
+
+            showCalendarViewBtn.addEventListener('click', () => {
+                calendarView.classList.add('active');
+                listView.classList.remove('active');
+                showCalendarViewBtn.classList.add('active');
+                showListViewBtn.classList.remove('active');
+            });
+
+            // --- Логика фильтров ---
+            function applyFilters() {
+                const subjectValue = subjectFilter.value;
+                const groupValue = groupFilter.value;
+                const typeValue = typeFilter.value;
+
+                // Фильтрация в виде списка
+                classEntries.forEach(entry => {
+                    const subjectMatch = subjectValue === 'all' || entry.dataset.subject.includes(subjectValue);
+                    const groupMatch = groupValue === 'all' || entry.dataset.group === groupValue;
+                    const typeMatch = typeValue === 'all' || entry.dataset.type === typeValue;
+
+                    if (subjectMatch && groupMatch && typeMatch) {
+                        entry.classList.remove('hidden');
+                    } else {
+                        entry.classList.add('hidden');
+                    }
+                });
+
+                daySchedules.forEach(day => {
+                    const visibleEntries = day.querySelectorAll('.class-entry:not(.hidden)');
+                    if (visibleEntries.length === 0) {
+                        day.classList.add('hidden');
+                    } else {
+                        day.classList.remove('hidden');
+                    }
+                });
+
+                // Фильтрация в виде календаря
+                document.querySelectorAll('.calendar-event').forEach(eventEl => {
+                    const subjectMatch = subjectValue === 'all' || eventEl.dataset.subject.includes(subjectValue);
+                    const groupMatch = groupValue === 'all' || eventEl.dataset.group === groupValue;
+                    const typeMatch = typeValue === 'all' || eventEl.dataset.type === typeValue;
+
+                    if (subjectMatch && groupMatch && typeMatch) {
+                        eventEl.classList.remove('hidden');
+                    } else {
+                        eventEl.classList.add('hidden');
+                    }
+                });
+
+                // Обновление дней в календаре
+                document.querySelectorAll('#calendar td').forEach(cell => {
+                    const visibleEvents = cell.querySelectorAll('.calendar-event:not(.hidden)');
+                    if (visibleEvents.length > 0) {
+                        cell.classList.add('has-events');
+                    } else {
+                        cell.classList.remove('has-events');
+                    }
+                });
+            }
+
+            function resetFilters() {
+                subjectFilter.value = 'all';
+                groupFilter.value = 'all';
+                typeFilter.value = 'all';
+                applyFilters();
+            }
+
+            subjectFilter.addEventListener('change', applyFilters);
+            groupFilter.addEventListener('change', applyFilters);
+            typeFilter.addEventListener('change', applyFilters);
+            resetButton.addEventListener('click', resetFilters);
+
+            // --- Сворачивание дней в списке ---
+            dayTitles.forEach(title => {
+                title.addEventListener('click', () => {
+                    const content = title.nextElementSibling;
+                    content.classList.toggle('hidden');
+                });
+            });
+
+            // --- Генерация календаря ---
+            function generateCalendar(year, month) {
+                const calendarBody = document.querySelector("#calendar tbody");
+                calendarBody.innerHTML = '';
+                const firstDay = new Date(year, month, 1);
+                const lastDay = new Date(year, month + 1, 0);
+                const daysInMonth = lastDay.getDate();
+                let startingDay = firstDay.getDay();
+                if (startingDay === 0) startingDay = 7; // Воскресенье -> 7
+
+                let date = 1;
+                for (let i = 0; i < 6; i++) {
+                    let row = document.createElement("tr");
+                    if (i % 2 !== 0) {
+                        row.classList.add('week-alt');
+                    }
+                    for (let j = 1; j <= 7; j++) {
+                        let cell = document.createElement("td");
+                        if (i === 0 && j < startingDay) {
+                            cell.classList.add('other-month');
+                        } else if (date > daysInMonth) {
+                            cell.classList.add('other-month');
+                        } else {
+                            const dayNumber = document.createElement('div');
+                            dayNumber.className = 'calendar-day-number';
+                            dayNumber.textContent = date;
+                            cell.appendChild(dayNumber);
+                            
+                            const dayContent = document.createElement('div');
+                            dayContent.className = 'calendar-day-content';
+                            
+                            for (let slot = 1; slot <= 7; slot++) {
+                                const timeSlot = document.createElement('div');
+                                timeSlot.className = 'class-time-slot';
+                                timeSlot.dataset.classNumber = slot;
+                                dayContent.appendChild(timeSlot);
+                            }
+                            
+                            cell.appendChild(dayContent);
+                            
+                            const isoDate = `${year}-${String(month + 1).padStart(2, '0')}-${String(date).padStart(2, '0')}`;
+                            cell.dataset.date = isoDate;
+                            date++;
+                        }
+                        row.appendChild(cell);
+                    }
+                    calendarBody.appendChild(row);
+                    if (date > daysInMonth) break;
+                }
+                populateCalendar();
+            }
+            
+            function getTypeIcon(type) {
+                switch (type) {
+                    case 'Лекция': return '🎓 ';
+                    case 'Практическое занятие': return '✏️ ';
+                    case 'Лабораторная работа': return '🧪 ';
+                    default: return '';
+                }
+            }
+
+            function populateListEntries() {
+                classEntries.forEach(entry => {
+                    const { subject, group, type, time, location, classNumber } = entry.dataset;
+                    entry.innerHTML = `
+                        <div class="class-time">Пара ${classNumber}: ${type} (${time})</div>
+                        <div class="class-details">
+                            <span class="class-subject">${subject}</span>
+                            <span class="class-location">Аудитория: ${location}</span>
+                            <span class="class-group">${group}</span>
+                        </div>
+                    `;
+                });
+            }
+
+            function populateCalendar() {
+                classEntries.forEach(entry => {
+                    const daySchedule = entry.closest('.day-schedule');
+                    const date = daySchedule.dataset.date;
+                    const cell = document.querySelector(`#calendar td[data-date="${date}"]`);
+                    if (cell) {
+                        const { subject, type, classNumber } = entry.dataset;
+                        const timeSlot = cell.querySelector(`.class-time-slot[data-class-number="${classNumber}"]`);
+                        
+                        if (timeSlot) {
+                            const eventEl = document.createElement('div');
+                            eventEl.className = `calendar-event ${subjectColors[subject] || 'event-color-1'}`;
+                            
+                            const typeIcon = getTypeIcon(type);
+                            eventEl.innerHTML = typeIcon + subject.split(' ')[0];
+                            
+                            Object.assign(eventEl.dataset, entry.dataset);
+                            timeSlot.appendChild(eventEl);
+                        }
+                    }
+                });
+            }
+
+            // --- Логика всплывающих подсказок ---
+            document.getElementById('calendar-view').addEventListener('mouseover', function(e) {
+                if (e.target.classList.contains('calendar-event')) {
+                    const data = e.target.dataset;
+                    const typeIcon = getTypeIcon(data.type);
+                    tooltip.innerHTML = `
+                        <strong>Пара ${data.classNumber}: ${typeIcon}${data.subject}</strong><br>
+                        Время: ${data.time}<br>
+                        Тип: ${data.type}<br>
+                        Ауд: ${data.location}<br>
+                        Группа: ${data.group}
+                    `;
+                    tooltip.style.display = 'block';
+                }
+            });
+
+            document.getElementById('calendar-view').addEventListener('mousemove', function(e) {
+                if (tooltip.style.display === 'block') {
+                    tooltip.style.left = (e.pageX + 15) + 'px';
+                    tooltip.style.top = (e.pageY + 15) + 'px';
+                }
+            });
+
+            document.getElementById('calendar-view').addEventListener('mouseout', function(e) {
+                if (e.target.classList.contains('calendar-event')) {
+                    tooltip.style.display = 'none';
+                }
+            });
+
+            // === НОВАЯ ФУНКЦИЯ ДЛЯ ВЫДЕЛЕНИЯ ТЕКУЩЕГО ДНЯ ===
+            function highlightCurrentDay() {
+                // 1. Получаем сегодняшнюю дату
+                const today = new Date();
+                
+                // 2. Форматируем ее в строку 'YYYY-MM-DD'
+                const year = today.getFullYear();
+                const month = String(today.getMonth() + 1).padStart(2, '0'); // +1 т.к. месяцы с 0
+                const day = String(today.getDate()).padStart(2, '0');
+                const todayString = `${year}-${month}-${day}`;
+
+                // 3. Находим элемент в виде "Список"
+                const todayInList = document.querySelector(`.day-schedule[data-date="${todayString}"]`);
+                if (todayInList) {
+                    todayInList.classList.add('current-day');
+                    
+                    // Раскрываем содержимое текущего дня
+                    const content = todayInList.querySelector('.day-content');
+                    if (content) {
+                        content.classList.remove('hidden');
+                    }
+                    
+                    // Плавно прокручиваем к нему
+                    todayInList.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                }
+
+                // 4. Находим ячейку в календаре
+                const todayInCalendar = document.querySelector(`#calendar td[data-date="${todayString}"]`);
+                if (todayInCalendar) {
+                    todayInCalendar.classList.add('current-day');
+                }
+            }
+            // === КОНЕЦ НОВОЙ ФУНКЦИИ ===
+        });
+    </script>
+
+</body>
+</html>
